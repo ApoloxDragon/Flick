@@ -408,6 +408,7 @@ dependencies {
     // notification session both use androidx.media.
     "fullImplementation"("androidx.car.app:app:1.9.0-alpha03")
     "canaryImplementation"("androidx.car.app:app:1.9.0-alpha03")
+    "apoloxImplementation"("androidx.car.app:app:1.9.0-alpha03")
     
     // Jetpack Glance for Widgets
     val glanceVersion = "1.2.0-rc01"

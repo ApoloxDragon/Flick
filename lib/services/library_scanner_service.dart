@@ -6060,7 +6060,7 @@ class LibraryScannerService {
   Future<String?> _readTextFile(String uri) async {
     try {
       if (uri.startsWith('/') && File(uri).existsSync()) {
-        return await File(uri).readAsString();
+        return CueFileService.decodeText(await File(uri).readAsBytes());
       }
       return await _storageChannel.invokeMethod<String>('readTextDocument', {
         'uri': uri,
@@ -6104,16 +6104,12 @@ class LibraryScannerService {
       }
       if (content.isEmpty) continue;
       final sheets = cueService.parseCueSheets(content, cueFilePath: cue.uri);
-      for (final sheet in sheets) {
-        final audioUri = resolveCueAudioPath(
-          cuePath: _sidecarLookupPath(cue),
-          audioFile: sheet.audioFile,
-          audioFilesByDir: audioFilesByDir,
-        );
-        if (audioUri != null) {
-          result[audioUri] = sheet;
-        }
-      }
+      bindCueSheets(
+        sheets,
+        cuePath: _sidecarLookupPath(cue),
+        audioFilesByDir: audioFilesByDir,
+        result: result,
+      );
     }
     return result;
   }
@@ -6185,24 +6181,21 @@ class LibraryScannerService {
       // Parse CUE files
       for (final path in cueFiles) {
         if (_isCancelled) break;
-        final content = await File(path).readAsString().catchError((_) => '');
+        final content = await _readTextFile(path) ?? '';
         if (content.isEmpty) continue;
         final sheets = cueService.parseCueSheets(content, cueFilePath: path);
-        for (final sheet in sheets) {
-          final audioPath = resolveCueAudioPath(
-            cuePath: path,
-            audioFile: sheet.audioFile,
-            audioFilesByDir: audioFilesByDir,
-          );
-          if (audioPath == null) continue;
-          cueMap[audioPath] = sheet;
-        }
+        bindCueSheets(
+          sheets,
+          cuePath: path,
+          audioFilesByDir: audioFilesByDir,
+          result: cueMap,
+        );
       }
 
       // Parse log files
       for (final path in logFiles) {
         if (_isCancelled) break;
-        final content = await File(path).readAsString().catchError((_) => '');
+        final content = await _readTextFile(path) ?? '';
         if (content.isEmpty) continue;
         final ripLog = logService.parseLog(content);
         if (ripLog == null) continue;
@@ -6255,6 +6248,70 @@ class LibraryScannerService {
       match = entry.value;
     }
     return match;
+  }
+
+  /// Resolve a sheet whose `FILE` entry names a file that is not there, which
+  /// happens when a rip is renamed after its sheet was written.
+  ///
+  /// The sheet's own name is the best hint: `X.flac.cue`, `X.wav.cue` and
+  /// `X.cue` all belong to `X.flac`. Otherwise only a lone audio file next to
+  /// the sheet is accepted. Callers must not use this for sheets with more than
+  /// one `FILE`, where every entry would bind to the same audio.
+  @visibleForTesting
+  static String? resolveRenamedCueAudioPath({
+    required String cuePath,
+    required Map<String, Map<String, String>> audioFilesByDir,
+  }) {
+    final slash = cuePath.lastIndexOf('/');
+    final files =
+        audioFilesByDir[slash == -1 ? '' : cuePath.substring(0, slash)];
+    if (files == null) return null;
+
+    final sheetStem = _fileStem(cuePath.substring(slash + 1).toLowerCase());
+    final exact = files[sheetStem];
+    if (exact != null) return exact;
+
+    // Titles can contain dots, so only a known audio extension is dropped.
+    final lastDot = sheetStem.lastIndexOf('.');
+    final hasAudioExtension =
+        lastDot > 0 &&
+        _audioExtensions.contains(sheetStem.substring(lastDot + 1));
+    final stem = hasAudioExtension ? _fileStem(sheetStem) : sheetStem;
+    final matches = [
+      for (final entry in files.entries)
+        if (_fileStem(entry.key) == stem) entry.value,
+    ];
+    if (matches.length == 1) return matches.first;
+    return matches.isEmpty && files.length == 1 ? files.values.first : null;
+  }
+
+  /// Bind every sheet of one CUE file to the audio file it describes.
+  ///
+  /// A sheet that names its audio file wins over one matched by
+  /// [resolveRenamedCueAudioPath], whatever order the files are read in.
+  @visibleForTesting
+  static void bindCueSheets(
+    List<CueSheet> sheets, {
+    required String cuePath,
+    required Map<String, Map<String, String>> audioFilesByDir,
+    required Map<String, CueSheet> result,
+  }) {
+    for (final sheet in sheets) {
+      final audioPath = resolveCueAudioPath(
+        cuePath: cuePath,
+        audioFile: sheet.audioFile,
+        audioFilesByDir: audioFilesByDir,
+      );
+      if (audioPath != null) {
+        result[audioPath] = sheet;
+      } else if (sheets.length == 1) {
+        final renamed = resolveRenamedCueAudioPath(
+          cuePath: cuePath,
+          audioFilesByDir: audioFilesByDir,
+        );
+        if (renamed != null) result.putIfAbsent(renamed, () => sheet);
+      }
+    }
   }
 
   @visibleForTesting

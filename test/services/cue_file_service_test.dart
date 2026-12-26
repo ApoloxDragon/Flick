@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flick/services/cue_file_service.dart';
@@ -304,6 +306,70 @@ FILE "audio.flac" WAVE
       expect(sheet.tracks.single.title, 'Opening');
       expect(sheet.tracks.single.performer, 'Real Artist');
       expect(sheet.tracks.single.startOffsetMs, 0);
+    });
+  });
+
+  group('CueFileService.decodeText', () {
+    test('reads UTF-8 with and without a byte order mark', () {
+      const text = 'TITLE "Corazón"';
+      final bytes = utf8.encode(text);
+      expect(CueFileService.decodeText(bytes), text);
+      expect(
+        CueFileService()
+            .parseCueSheet(
+              CueFileService.decodeText([
+                0xEF, 0xBB, 0xBF, //
+                ...utf8.encode('$text\nFILE "a.wav" WAVE\nTRACK 01 AUDIO\n'),
+                ...utf8.encode('INDEX 01 00:00:00'),
+              ]),
+              cueFilePath: '/a.cue',
+            )
+            ?.title,
+        'Corazón',
+      );
+    });
+
+    test('reads the Windows code page that EAC writes', () {
+      expect(
+        CueFileService.decodeText([
+          ...ascii.encode('TITLE "T'), 0xF6, ...ascii.encode('ck'), //
+          0x92, ...ascii.encode('s Taunt '), 0x96, ...ascii.encode(' '), 0x8A,
+          ...ascii.encode('"'),
+        ]),
+        'TITLE "Töck\u2019s Taunt \u2013 Š"',
+      );
+    });
+
+    test('reads UTF-16 in both byte orders', () {
+      const text = 'Größe';
+      final units = text.codeUnits;
+      expect(
+        CueFileService.decodeText([
+          0xFF, 0xFE, //
+          for (final unit in units) ...[unit & 0xFF, unit >> 8],
+        ]),
+        text,
+      );
+      expect(
+        CueFileService.decodeText([
+          0xFE, 0xFF, //
+          for (final unit in units) ...[unit >> 8, unit & 0xFF],
+          0x00, // a cut-off last character
+        ]),
+        text,
+      );
+    });
+
+    test('never throws on arbitrary bytes', () {
+      for (final bytes in [
+        <int>[],
+        [0xFF],
+        [0xFF, 0xFE],
+        [0xC3],
+        List.generate(256, (i) => i),
+      ]) {
+        expect(() => CueFileService.decodeText(bytes), returnsNormally);
+      }
     });
   });
 }

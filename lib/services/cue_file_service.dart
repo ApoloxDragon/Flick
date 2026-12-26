@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Parsed CUE sheet track.
 class CueTrack {
   final int trackNumber;
@@ -46,6 +48,40 @@ class CueSheet {
 
 /// Service for parsing CUE sheet files.
 class CueFileService {
+  /// Windows-1252 characters for 0x80-0x9F; the other bytes match Latin-1.
+  static const _windows1252High =
+      '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021'
+      '\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F'
+      '\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014'
+      '\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178';
+
+  /// Decode a CUE sheet or rip log.
+  ///
+  /// EAC writes sheets in the Windows ANSI code page and logs in UTF-16, so a
+  /// strict UTF-8 read loses the whole file on its first accented letter.
+  static String decodeText(List<int> bytes) {
+    if (bytes.length >= 2) {
+      final littleEndian = bytes[0] == 0xFF && bytes[1] == 0xFE;
+      if (littleEndian || (bytes[0] == 0xFE && bytes[1] == 0xFF)) {
+        final low = littleEndian ? 0 : 1;
+        return String.fromCharCodes([
+          for (var i = 2; i + 1 < bytes.length; i += 2)
+            bytes[i + low] | (bytes[i + 1 - low] << 8),
+        ]);
+      }
+    }
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return String.fromCharCodes([
+        for (final byte in bytes)
+          byte >= 0x80 && byte < 0xA0
+              ? _windows1252High.codeUnitAt(byte - 0x80)
+              : byte,
+      ]);
+    }
+  }
+
   static final RegExp _filePattern = RegExp(
     r'^FILE\s+"([^"]+)"\s+(WAVE|MP3|AIFF|BINARY|MOTOROLA)',
     caseSensitive: false,

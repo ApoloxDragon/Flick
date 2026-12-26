@@ -2618,7 +2618,19 @@ class MainActivity: FlutterActivity() {
             android.util.Log.d("MainActivity", "[readTextDocument] Detected UTF-8 BOM")
             return String(bytes.copyOfRange(3, bytes.size), Charsets.UTF_8)
         }
-        return String(bytes, Charsets.UTF_8)
+        if (bytes.size >= 2 &&
+            ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) ||
+                (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()))
+        ) {
+            return String(bytes, Charsets.UTF_16)
+        }
+        // EAC writes CUE sheets in the Windows ANSI code page. A lenient UTF-8
+        // read would turn every accented letter into U+FFFD.
+        return try {
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (e: java.nio.charset.CharacterCodingException) {
+            String(bytes, charset("windows-1252"))
+        }
     }
 
     private fun writeTextDocument(uriString: String, content: String): Boolean {

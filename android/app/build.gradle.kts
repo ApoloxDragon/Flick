@@ -28,6 +28,13 @@ if (canaryKeystoreFile.exists()) {
 // Optional, proprietary Discord Social SDK. The SDK is packaged only when both
 // the AAR is present and a valid application ID is configured; see
 // docs/DISCORD_RICH_PRESENCE.md.
+// Without this file the fork's builds are signed with the local debug key: fine
+// for a test, but such a build cannot update one signed on another computer.
+val apoloxKeystoreProperties = Properties()
+val apoloxKeystoreFile = rootProject.file("apolox-key.properties")
+if (apoloxKeystoreFile.exists()) {
+    apoloxKeystoreFile.inputStream().use { apoloxKeystoreProperties.load(it) }
+}
 val discordSdkAar = file("libs/discord_partner_sdk.aar")
 
 // Discord Rich Presence is opt-in and needs an application ID from the Discord
@@ -115,6 +122,14 @@ android {
             enableV1Signing = true
             enableV2Signing = true
         }
+        create("apolox") {
+            storeFile = apoloxKeystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+            storePassword = apoloxKeystoreProperties.getProperty("storePassword")
+            keyAlias = apoloxKeystoreProperties.getProperty("keyAlias")
+            keyPassword = apoloxKeystoreProperties.getProperty("keyPassword")
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     defaultConfig {
@@ -177,12 +192,27 @@ android {
             signingConfig = signingConfigs.getByName("canary")
             manifestPlaceholders["appLabel"] = "Flick Canary"
         }
+        // This fork's own app: a separate ID, so it installs beside the official
+        // Flick and neither can update the other. Everything else is as in `full`.
+        create("apolox") {
+            dimension = "distribution"
+            applicationId = "io.github.apoloxdragon.flick"
+            signingConfig = signingConfigs.getByName(
+                if (apoloxKeystoreFile.exists()) "apolox" else "debug",
+            )
+            manifestPlaceholders["appLabel"] = "Flick Apolox"
+        }
     }
 
     // The canary flavor reuses the full flavor's manifest, resources, and
     // Kotlin sources so both direct-download builds expose the same features.
     sourceSets {
         getByName("canary") {
+            manifest.srcFile("src/full/AndroidManifest.xml")
+            res.srcDirs("src/full/res")
+            java.srcDirs("src/full/kotlin")
+        }
+        getByName("apolox") {
             manifest.srcFile("src/full/AndroidManifest.xml")
             res.srcDirs("src/full/res")
             java.srcDirs("src/full/kotlin")

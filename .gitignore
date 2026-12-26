@@ -84,3 +84,4 @@ graphify-out/
 *.keystore
 key.properties
 canary-key.properties
+apolox-key.properties

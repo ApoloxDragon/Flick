@@ -241,6 +241,16 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
         await _checkGitHubForUpdate();
       case 'canary':
         await _checkCanaryForUpdate();
+      case 'apolox':
+        // This fork has no releases yet, and the official ones are another app.
+        state = state.copyWith(
+          isChecking: false,
+          isPlayStoreBuild: false,
+          isCanaryBuild: false,
+          clearStableRelease: true,
+          clearBetaRelease: true,
+          clearCanaryRelease: true,
+        );
       default:
         // Play Store builds, and builds whose flavor cannot be read, must stay
         // on the Play update path. Never fall back to a GitHub APK download.

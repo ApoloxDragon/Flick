@@ -9,6 +9,8 @@ one-file albums with CUE sheets well and is not tied to one online service.
 ## Branches
 
 - `main`: copy of official Flick. Only updated from there ("Sync fork" on GitHub), never committed to.
+- `apolox-master`: released versions of this fork, as in Dopamine. Only gets `apolox-dev` merged in for a release, when the owner
+  says so. It starts at official Flick (`d4b52de`), because nothing of ours is released yet.
 - `apolox-dev`: this fork, the branch agents and sessions start from. Work happens here; merge `main` into it for official updates.
 
 ## Building

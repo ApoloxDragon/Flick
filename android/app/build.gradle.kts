@@ -190,7 +190,7 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".canary"
             signingConfig = signingConfigs.getByName("canary")
-            manifestPlaceholders["appLabel"] = "Flick Canary"
+            manifestPlaceholders["appLabel"] = "Flick Nightly"
         }
         // This fork's own app: a separate ID, so it installs beside the official
         // Flick and neither can update the other. Everything else is as in `full`.

@@ -1,21 +1,23 @@
 # ApoloxDragon's fork of Flick
 
+The history and decisions of both apps, the open work and the rules for agents: `docs/HANDOFF.md` on the `apolox-dev` branch of
+[ApoloxDragon/dopamine](https://github.com/ApoloxDragon/dopamine/tree/apolox-dev). An agent for this app: `.claude/agents/flick-dev.md`.
+
 Based on [Flick](https://github.com/moss-apps/Flick) by moss-apps (MIT license, see `LICENSE`). Goal: a player that handles
 one-file albums with CUE sheets well and is not tied to one online service.
 
 ## Branches
 
 - `main`: copy of official Flick. Only updated from there ("Sync fork" on GitHub), never committed to.
-- `apolox-dev`: this fork. Work happens here; merge `main` into it for official updates.
+- `apolox-dev`: this fork, the branch agents and sessions start from. Work happens here; merge `main` into it for official updates.
 
 ## Building
 
 `flutter build apk --flavor apolox --release --target-platform android-arm64`
 
 Use the Flutter version from `.github/workflows/ci.yml` (3.47.2): a newer one refuses the project's Android plugin. Also needed:
-Rust with `aarch64-linux-android`, NDK 28.2.13676358, CMake 3.22.1, platform 37.0. If WavPack or Opus fail with "file not found"
-for a system header, set `BINDGEN_EXTRA_CLANG_ARGS=--sysroot=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/sysroot` (nothing more:
-adding clang's own headers breaks it). Maven Central can answer 429 in cloud sessions: Google's mirror
+Rust with `aarch64-linux-android`, NDK 28.2.13676358, CMake 3.22.1, platform 37.0. (WavPack and Opus
+needed a workaround for Android's system headers; official Flick fixed that on 2026-12-27.) Maven Central can answer 429 in cloud sessions: Google's mirror
 `https://maven-central.storage-download.googleapis.com/maven2/`, listed before the Gradle plugin portal, works.
 
 The `apolox` flavor is the official `full` build with its own ID (`io.github.apoloxdragon.flick`), so it installs beside official
@@ -25,6 +27,16 @@ key, keep it safe and never commit it. The app does not look for updates.
 
 GitHub Actions are off in this fork. `canary.yml` has a nightly schedule: remove it before turning Actions on (GitHub turns
 Actions off on forks that build a lot for nothing).
+
+## Official updates taken over
+
+| Date | Official commit | In short |
+| --- | --- | --- |
+| 2026-12-26 | `5f6f392` | Start of the fork (0.25.0-beta.1) |
+| 2026-12-28 | `d4b52de` | Direct USB uses the song's own format by default, lyrics offset the right way round, EQ presets with a byte order mark |
+
+After a merge compare our `apolox` flavor in `android/app/build.gradle.kts` with `canary` (called "Flick Nightly" now): it needs the
+same libraries and source folders.
 
 ## Changes from official Flick
 
